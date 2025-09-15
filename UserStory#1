@@ -1,1 +1,257 @@
+import javax.swing.*;
+import java.util.ArrayList;
+import java.util.HashMap;
 
+public class userhistory {
+    // Estructuras principales
+    static ArrayList<String> nombres = new ArrayList<>(); // nombres de productos
+    static double[] precios = new double[0];              // precios sincronizados con nombres
+    static HashMap<String, Integer> stock = new HashMap<>(); // stock por producto
+    static double totalCompras = 0; // acumulador para ticket final
+
+    public static void main(String[] args) {
+        int opcion;
+        do {
+            // Menú principal
+            String menu = """
+                    --- INVENTARIO---
+                    1. Agregar producto
+                    2. Listar inventario
+                    3. Comprar producto
+                    4. Mostrar estadísticas
+                    5. Buscar producto
+                    6. Editar producto
+                    7. Eliminar producto
+                    8. Salir
+                    """;
+            String entrada = JOptionPane.showInputDialog(menu);
+
+            // Si el usuario presiona la X → cerrar
+            if (entrada == null) {
+                salir();
+                System.exit(0);
+            }
+
+            try {
+                opcion = Integer.parseInt(entrada);
+            } catch (NumberFormatException e) {
+                opcion = -1; // opción inválida
+            }
+
+            switch (opcion) {
+                case 1 -> agregarProducto();
+                case 2 -> listarInventario();
+                case 3 -> comprarProducto();
+                case 4 -> mostrarEstadisticas();
+                case 5 -> buscarProducto();
+                case 6 -> editarProducto();
+                case 7 -> eliminarProducto();
+                case 8 -> {
+                    salir();
+                    System.exit(0);
+                }
+                default -> JOptionPane.showMessageDialog(null, "Opción inválida");
+            }
+        } while (true); // bucle hasta salir
+    }
+
+    // ----------------------------
+    // MÉTODOS AUXILIARES
+    // ----------------------------
+
+    // Agregar producto
+    static void agregarProducto() {
+        String nombre = JOptionPane.showInputDialog("Ingrese nombre del producto:");
+        if (nombre == null) return; // X → salir de esta operación
+        if (nombre.trim().isEmpty()) {
+            JOptionPane.showMessageDialog(null, "Nombre no válido.");
+            return;
+        }
+        if (nombres.contains(nombre)) {
+            JOptionPane.showMessageDialog(null, "El producto ya existe.");
+            return;
+        }
+
+        try {
+            double precio = Double.parseDouble(JOptionPane.showInputDialog("Ingrese precio:"));
+            int cantidad = Integer.parseInt(JOptionPane.showInputDialog("Ingrese stock:"));
+
+            nombres.add(nombre);
+            precios = expandPrecios(precios, precio);
+            stock.put(nombre, cantidad);
+
+            JOptionPane.showMessageDialog(null, "Producto agregado correctamente.");
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(null, "Error: debe ingresar números válidos.");
+        }
+    }
+
+    // Listar inventario
+    static void listarInventario() {
+        if (nombres.isEmpty()) {
+            JOptionPane.showMessageDialog(null, "Inventario vacío.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder("--- INVENTARIO ---\n");
+        for (int i = 0; i < nombres.size(); i++) {
+            String nombre = nombres.get(i);
+            double precio = precios[i];
+            int cantidad = stock.get(nombre);
+            sb.append(nombre).append(" - $").append(precio).append(" - Stock: ").append(cantidad).append("\n");
+        }
+        JOptionPane.showMessageDialog(null, sb.toString());
+    }
+
+    // Comprar producto
+    static void comprarProducto() {
+        String nombre = JOptionPane.showInputDialog("Ingrese nombre del producto a comprar:");
+        if (nombre == null) return;
+        if (!nombres.contains(nombre)) {
+            JOptionPane.showMessageDialog(null, "El producto no existe.");
+            return;
+        }
+        try {
+            int cantidad = Integer.parseInt(JOptionPane.showInputDialog("Ingrese cantidad:"));
+            int disponible = stock.get(nombre);
+
+            if (cantidad > disponible) {
+                JOptionPane.showMessageDialog(null, "Stock insuficiente. Disponible: " + disponible);
+                return;
+            }
+
+            int index = nombres.indexOf(nombre);
+            double precio = precios[index];
+            double costo = cantidad * precio;
+
+            stock.put(nombre, disponible - cantidad);
+            totalCompras += costo;
+
+            JOptionPane.showMessageDialog(null, "Compra realizada. Total: $" + costo);
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(null, "Cantidad inválida.");
+        }
+    }
+
+    // Estadísticas
+    static void mostrarEstadisticas() {
+        if (nombres.isEmpty()) {
+            JOptionPane.showMessageDialog(null, "Inventario vacío.");
+            return;
+        }
+        double min = precios[0], max = precios[0];
+        String prodMin = nombres.get(0), prodMax = nombres.get(0);
+
+        for (int i = 1; i < precios.length; i++) {
+            if (precios[i] < min) {
+                min = precios[i];
+                prodMin = nombres.get(i);
+            }
+            if (precios[i] > max) {
+                max = precios[i];
+                prodMax = nombres.get(i);
+            }
+        }
+
+        JOptionPane.showMessageDialog(null,
+                "Producto más barato: " + prodMin + " ($" + min + ")\n" +
+                        "Producto más caro: " + prodMax + " ($" + max + ")");
+    }
+
+    // Buscar producto
+    static void buscarProducto() {
+        String buscar = JOptionPane.showInputDialog("Ingrese nombre a buscar:");
+
+        if (buscar == null || buscar.isEmpty()) {
+            JOptionPane.showMessageDialog(null, "Debe ingresar un nombre de producto.");
+            return;
+        }
+
+        StringBuilder sb = new StringBuilder("Resultados:\n");
+        boolean encontrado = false; // bandera para saber si hay coincidencias
+
+        for (int i = 0; i < nombres.size(); i++) {
+            if (nombres.get(i).toLowerCase().contains(buscar.toLowerCase())) {
+                sb.append(nombres.get(i))
+                        .append(" - $").append(precios[i])
+                        .append(" - Stock: ").append(stock.get(nombres.get(i)))
+                        .append("\n");
+                encontrado = true; // se encontró al menos uno
+            }
+        }
+
+        if (encontrado) {
+            JOptionPane.showMessageDialog(null, sb.toString());
+        } else {
+            JOptionPane.showMessageDialog(null, "No se encontró el producto: " + buscar);
+        }
+    }
+
+
+    // Editar producto (precio y stock)
+    static void editarProducto() {
+        String nombre = JOptionPane.showInputDialog("Ingrese nombre del producto a editar:");
+        if (nombre == null) return;
+        if (!nombres.contains(nombre)) {
+            JOptionPane.showMessageDialog(null, "Producto no encontrado.");
+            return;
+        }
+        try {
+            int index = nombres.indexOf(nombre);
+            double nuevoPrecio = Double.parseDouble(JOptionPane.showInputDialog("Nuevo precio:"));
+            int nuevoStock = Integer.parseInt(JOptionPane.showInputDialog("Nuevo stock:"));
+
+            precios[index] = nuevoPrecio;
+            stock.put(nombre, nuevoStock);
+
+            JOptionPane.showMessageDialog(null, "Producto editado correctamente.");
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(null, "Error: entrada inválida.");
+        }
+    }
+
+    // Eliminar producto
+    static void eliminarProducto() {
+        String nombre = JOptionPane.showInputDialog("Ingrese nombre del producto a eliminar:");
+        if (nombre == null) return;
+        if (!nombres.contains(nombre)) {
+            JOptionPane.showMessageDialog(null, "Producto no encontrado.");
+            return;
+        }
+        int index = nombres.indexOf(nombre);
+
+        // Eliminar de ArrayList y HashMap
+        nombres.remove(index);
+        stock.remove(nombre);
+        precios = shrinkPrecios(precios, index);
+
+        JOptionPane.showMessageDialog(null, "Producto eliminado.");
+    }
+
+    // Salir
+    static void salir() {
+        JOptionPane.showMessageDialog(null, "Total de compras acumulado: $" + totalCompras);
+    }
+
+    // ----------------------------
+    // MÉTODOS DE APOYO
+    // ----------------------------
+
+    // Expande array de precios
+    static double[] expandPrecios(double[] oldArray, double nuevo) {
+        double[] newArray = new double[oldArray.length + 1];
+        System.arraycopy(oldArray, 0, newArray, 0, oldArray.length);
+        newArray[oldArray.length] = nuevo;
+        return newArray;
+    }
+
+    // Reduce array de precios al eliminar
+    static double[] shrinkPrecios(double[] oldArray, int indexRemove) {
+        double[] newArray = new double[oldArray.length - 1];
+        for (int i = 0, j = 0; i < oldArray.length; i++) {
+            if (i != indexRemove) {
+                newArray[j++] = oldArray[i];
+            }
+        }
+        return newArray;
+    }
+}
